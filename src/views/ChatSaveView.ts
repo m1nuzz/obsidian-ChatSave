@@ -5,6 +5,7 @@ import { Header } from './sidebar/Header';
 import { SessionList } from './sidebar/SessionList';
 import { Composer } from './sidebar/Composer';
 import { PinBar } from './sidebar/PinBar';
+import { MessageThread } from './sidebar/MessageThread';
 
 export const VIEW_TYPE_CHATSAVE = 'chatsave-view';
 
@@ -14,6 +15,7 @@ export class ChatSaveView extends ItemView {
 	private sessionList!: SessionList;
 	private composer!: Composer;
 	private pinBar!: PinBar;
+	private messageThread!: MessageThread;
 	private activeSession: ChatSession | null = null;
 	private draftKey = '';
 
@@ -42,11 +44,13 @@ export class ChatSaveView extends ItemView {
 		this.header = new Header(this, container);
 		this.pinBar = new PinBar(this, container);
 		this.sessionList = new SessionList(this, container);
+		this.messageThread = new MessageThread(this, container);
 		this.composer = new Composer(this, container);
 
 		this.header.render();
 		this.pinBar.render();
 		await this.sessionList.render();
+		this.messageThread.render();
 		this.composer.render();
 
 		await this.restoreLastActive();
@@ -81,6 +85,7 @@ export class ChatSaveView extends ItemView {
 		void this.plugin.saveSettings();
 		this.composer.setSession(session);
 		this.pinBar.update(session);
+		this.messageThread.setSession(session);
 		this.sessionList.highlight(session.id);
 	}
 
@@ -96,6 +101,16 @@ export class ChatSaveView extends ItemView {
 		});
 		this.setActiveSession(session);
 		await this.sessionList.render();
+	}
+
+	/** Update the message thread from the active session (after appends). */
+	refreshMessages(): void {
+		this.messageThread.setSession(this.activeSession);
+	}
+
+	/** Stream a delta into the last AI bubble. */
+	streamDelta(content: string): void {
+		this.messageThread.updateLastAssistant(content);
 	}
 
 	/**

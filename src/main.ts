@@ -66,14 +66,15 @@ export default class ChatSavePlugin extends Plugin {
 		this.hideFolder.enableHide(this.settings.sessionFolder);
 	}
 
-	/** Open (or reveal) the ChatSave view in the right sidebar. */
+	/** Open (or reveal) the ChatSave view in the main workspace area. */
 	async activateView(): Promise<void> {
 		const { workspace } = this.app;
-		const leaf = workspace.getRightLeaf(false);
-		if (!leaf) return;
-		await leaf.setViewState({ type: VIEW_TYPE_CHATSAVE, active: true });
+		let leaf = workspace.getLeavesOfType(VIEW_TYPE_CHATSAVE)[0];
+		if (!leaf) {
+			leaf = workspace.getLeaf(true);
+			await leaf.setViewState({ type: VIEW_TYPE_CHATSAVE, active: true });
+		}
 		workspace.setActiveLeaf(leaf, { focus: true });
-		workspace.rightSplit?.expand();
 	}
 
 	/** Get (creating if needed) an AIClient for a preset. */

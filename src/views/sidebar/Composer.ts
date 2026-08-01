@@ -153,6 +153,7 @@ export class Composer {
 		};
 		await this.view.plugin.store.appendMessage(this.activeSession, userMsg);
 		await this.view.refreshList();
+		this.view.refreshMessages();
 
 		// Draft-board behaviour: the AI is only called when "AI mode" is on.
 		if (!this.aiMode) return;
@@ -182,6 +183,7 @@ export class Composer {
 			model: preset.model,
 		};
 		session.messages.push(placeholder);
+		this.view.refreshMessages();
 
 		try {
 			let streamed = '';
@@ -194,6 +196,7 @@ export class Composer {
 						onDelta: (delta) => {
 							streamed += delta;
 							placeholder.content = streamed;
+							this.view.streamDelta(streamed);
 						},
 					})
 				: await client.chat({
@@ -225,6 +228,7 @@ export class Composer {
 
 		await this.view.plugin.store.save(session);
 		await this.view.refreshList();
+		this.view.refreshMessages();
 	}
 
 	/**
