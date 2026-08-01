@@ -1,0 +1,10 @@
+{
+	"id": "chatsave",
+	"name": "ChatSave",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.0",
+	"description": "AI chat bridge for Obsidian notes. Chat with your notes, summarize to file, and edit via AI.",
+	"author": "m1nuzz",
+	"authorUrl": "https://github.com/m1nuzz",
+	"isDesktopOnly": false
+}

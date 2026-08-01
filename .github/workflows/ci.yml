@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build:
+    name: Lint · Test · Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20.x"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check + build
+        run: npm run build
+
+      - name: Verify required assets exist
+        run: |
+          test -f main.js       || { echo "::error::main.js missing"; exit 1; }
+          test -f manifest.json || { echo "::error::manifest.json missing"; exit 1; }
+          test -f styles.css    || { echo "::error::styles.css missing"; exit 1; }
+          echo "main.js size: $(wc -c < main.js) bytes"
+
+      - name: Validate manifest.json shape
+        run: |
+          node -e "
+            const m = require('./manifest.json');
+            const required = ['id','name','version','minAppVersion','description','author','isDesktopOnly'];
+            const missing = required.filter(k => !(k in m));
+            if (missing.length) { console.error('manifest.json missing fields:', missing.join(',')); process.exit(1); }
+            if (m.id !== 'chatsave') { console.error('manifest id must be \"chatsave\"'); process.exit(1); }
+            console.log('manifest.json OK —', m.id, 'v'+m.version);
+          "
+
+      - name: Unit tests
+        run: npm test -- --coverage
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatsave-${{ github.sha }}
+          path: |
+            main.js
+            manifest.json
+            styles.css
+          if-no-files-found: error

@@ -1,0 +1,122 @@
+import { ItemView, WorkspaceLeaf } from 'obsidian';
+import type ChatSavePlugin from '../main';
+import type { ChatSession } from '../types/data-contracts';
+import { Header } from './sidebar/Header';
+import { SessionList } from './sidebar/SessionList';
+import { Composer } from './sidebar/Composer';
+import { PinBar } from './sidebar/PinBar';
+
+export const VIEW_TYPE_CHATSAVE = 'chatsave-view';
+
+export class ChatSaveView extends ItemView {
+	plugin: ChatSavePlugin;
+	private header!: Header;
+	private sessionList!: SessionList;
+	private composer!: Composer;
+	private pinBar!: PinBar;
+	private activeSession: ChatSession | null = null;
+	private draftKey = '';
+
+	getViewType(): string {
+		return VIEW_TYPE_CHATSAVE;
+	}
+
+	getDisplayText(): string {
+		return 'ChatSave';
+	}
+
+	getIcon(): string {
+		return 'message-square';
+	}
+
+	constructor(leaf: WorkspaceLeaf, plugin: ChatSavePlugin) {
+		super(leaf);
+		this.plugin = plugin;
+	}
+
+	async onOpen(): Promise<void> {
+		const container = this.containerEl.children[1] as HTMLElement;
+		container.empty();
+		container.addClass('chatsave-sidebar');
+
+		this.header = new Header(this, container);
+		this.pinBar = new PinBar(this, container);
+		this.sessionList = new SessionList(this, container);
+		this.composer = new Composer(this, container);
+
+		this.header.render();
+		this.pinBar.render();
+		await this.sessionList.render();
+		this.composer.render();
+
+		await this.restoreLastActive();
+	}
+
+	async onClose(): Promise<void> {
+		this.composer?.saveDraft?.();
+	}
+
+	async restoreLastActive(): Promise<void> {
+		const lastId = this.plugin.settings.activeSessionId;
+		if (lastId) {
+			const session = await this.plugin.store.loadById(lastId);
+			if (session && !session.archived) {
+				this.setActiveSession(session);
+				return;
+			}
+		}
+		const list = await this.plugin.store.list();
+		if (list.length > 0) {
+			const first = list[0];
+			if (first) {
+				const session = await this.plugin.store.loadById(first.sessionId);
+				if (session) this.setActiveSession(session);
+			}
+		}
+	}
+
+	setActiveSession(session: ChatSession): void {
+		this.activeSession = session;
+		this.plugin.settings.activeSessionId = session.id;
+		void this.plugin.saveSettings();
+		this.composer.setSession(session);
+		this.pinBar.update(session);
+		this.sessionList.highlight(session.id);
+	}
+
+	getActiveSession(): ChatSession | null {
+		return this.activeSession;
+	}
+
+	async newSession(): Promise<void> {
+		const session = await this.plugin.store.create({
+			title: 'New chat',
+			model: this.plugin.settings.defaultModel,
+			presetId: this.plugin.getActivePreset()?.id,
+		});
+		this.setActiveSession(session);
+		await this.sessionList.render();
+	}
+
+	/**
+	 * Expand the chat to fill the main workspace area (not an OS window).
+	 * Opens the same view in a main-area leaf and detaches the sidebar leaf.
+	 */
+	async expand(): Promise<void> {
+		const { workspace } = this.plugin.app;
+		const mainLeaf = workspace.getLeaf(true);
+		await mainLeaf.setViewState({ type: VIEW_TYPE_CHATSAVE, active: true });
+		workspace.setActiveLeaf(mainLeaf, { focus: true });
+		if (this.leaf) {
+			this.leaf.detach();
+		}
+	}
+
+	async refreshList(): Promise<void> {
+		await this.sessionList.render();
+	}
+
+	async saveDraft(): Promise<void> {
+		this.composer?.saveDraft?.();
+	}
+}
