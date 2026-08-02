@@ -89,6 +89,16 @@ export class ChatSaveView extends ItemView {
 		this.sessionList.highlight(session.id);
 	}
 
+	/** Clear the active session (e.g. the last one was deleted). */
+	clearActiveSession(): void {
+		this.activeSession = null;
+		this.plugin.settings.activeSessionId = undefined;
+		void this.plugin.saveSettings();
+		this.composer.clearSession();
+		this.pinBar.clear();
+		this.messageThread.setSession(null);
+	}
+
 	getActiveSession(): ChatSession | null {
 		return this.activeSession;
 	}
@@ -114,6 +124,26 @@ export class ChatSaveView extends ItemView {
 	}
 
 	/**
+	 * True when this view instance lives in the right sidebar (as opposed to
+	 * the main workspace area after expanding to full screen).
+	 */
+	isInSidebar(): boolean {
+		return this.leaf.getRoot() === this.plugin.app.workspace.rightSplit;
+	}
+
+	/**
+	 * Toggle between the right sidebar and the main workspace area. The header
+	 * button reflects the current state so it can always bring the chat back.
+	 */
+	async toggleFullscreen(): Promise<void> {
+		if (this.isInSidebar()) {
+			await this.expand();
+		} else {
+			await this.collapseToSidebar();
+		}
+	}
+
+	/**
 	 * Expand the chat to fill the main workspace area (not an OS window).
 	 * Opens the same view in a main-area leaf and detaches the sidebar leaf.
 	 */
@@ -123,6 +153,19 @@ export class ChatSaveView extends ItemView {
 		await mainLeaf.setViewState({ type: VIEW_TYPE_CHATSAVE, active: true });
 		workspace.setActiveLeaf(mainLeaf, { focus: true });
 		if (this.leaf) {
+			this.leaf.detach();
+		}
+	}
+
+	/** Move the chat back into the right sidebar (from full screen). */
+	async collapseToSidebar(): Promise<void> {
+		const { workspace } = this.plugin.app;
+		const leaf = workspace.getRightLeaf(false);
+		if (!leaf) return;
+		await leaf.setViewState({ type: VIEW_TYPE_CHATSAVE, active: true });
+		workspace.setActiveLeaf(leaf, { focus: true });
+		workspace.rightSplit?.expand();
+		if (this.leaf && this.leaf !== leaf) {
 			this.leaf.detach();
 		}
 	}

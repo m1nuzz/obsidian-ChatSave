@@ -1,5 +1,7 @@
+import { Notice } from 'obsidian';
 import type { ChatSaveView } from '../ChatSaveView';
 import type { ChatMessage, ChatSession } from '../../types/data-contracts';
+import { ConfirmModal } from '../../ui/modals';
 
 /** Format an ISO timestamp as `DD.MM.YYYY, HH:MM`. */
 export function formatMessageTime(iso: string): string {
@@ -12,8 +14,9 @@ export function formatMessageTime(iso: string): string {
 
 /**
  * Messenger-style thread. Each message renders as a bubble with an author
- * ("User" / "AI"), a date-time header and the message body. Auto-scrolls to
- * the newest message; streaming updates the last AI bubble in place.
+ * ("User" / "AI"), a date-time header and the message body, plus per-message
+ * Copy / Delete actions. Supports Telegram-style drag-to-select for batch
+ * copying. Streaming updates the last AI bubble in place.
  */
 export class MessageThread {
 	private view: ChatSaveView;
@@ -21,6 +24,10 @@ export class MessageThread {
 	private el!: HTMLElement;
 	private session: ChatSession | null = null;
 	private lastAiBody: HTMLElement | null = null;
+	/** Message ids currently selected (drag-to-select). */
+	private selected = new Set<string>();
+	private dragStart: string | null = null;
+	private mouseDown = false;
 
 	constructor(view: ChatSaveView, container: HTMLElement) {
 		this.view = view;
@@ -29,10 +36,36 @@ export class MessageThread {
 
 	render(): void {
 		this.el = this.container.createDiv({ cls: 'chatsave-thread' });
+		this.el.addEventListener('mousedown', (e) => {
+			const bubble = (e.target as HTMLElement).closest('.chatsave-msg');
+			if (!bubble || !this.session) return;
+			const id = bubble.getAttribute('data-msg-id');
+			if (!id) return;
+			// Don't start a drag when the user clicks an action button.
+			if ((e.target as HTMLElement).closest('.chatsave-msg-actions')) return;
+			this.mouseDown = true;
+			this.dragStart = id;
+			if (!e.shiftKey) this.clearSelection();
+			this.toggleSelect(id, true);
+			e.preventDefault();
+		});
+		this.el.addEventListener('mouseover', (e) => {
+			if (!this.mouseDown) return;
+			const bubble = (e.target as HTMLElement).closest('.chatsave-msg');
+			if (!bubble) return;
+			const id = bubble.getAttribute('data-msg-id');
+			if (id) this.toggleSelect(id, true);
+		});
+		window.addEventListener('mouseup', () => {
+			this.mouseDown = false;
+			this.dragStart = null;
+			this.updateSelectionBar();
+		});
 	}
 
 	setSession(session: ChatSession | null): void {
 		this.session = session;
+		this.selected.clear();
 		this.renderMessages(session?.messages ?? []);
 	}
 
@@ -46,10 +79,37 @@ export class MessageThread {
 		this.scrollToBottomIfNear();
 	}
 
+	/** Selected message ids (drag-to-select). */
+	getSelected(): string[] {
+		return this.session?.messages
+			.filter((m) => m.role !== 'system' && this.selected.has(m.id))
+			.map((m) => m.id) ?? [];
+	}
+
+	/** Content of all selected messages, oldest first. */
+	copySelected(): string {
+		const msgs = this.session?.messages ?? [];
+		const selectedIds = new Set(this.getSelected());
+		return msgs
+			.filter((m) => m.role !== 'system' && selectedIds.has(m.id))
+			.map((m) => m.content)
+			.filter((c) => c.trim().length > 0)
+			.join('\n\n');
+	}
+
+	clearSelection(): void {
+		this.selected.clear();
+		if (!this.el) return;
+		this.el.querySelectorAll('.chatsave-msg.is-selected').forEach((n) => {
+			n.removeClass('is-selected');
+		});
+	}
+
 	private renderMessages(messages: ChatMessage[]): void {
 		if (!this.el) return;
 		this.el.empty();
 		this.lastAiBody = null;
+		this.selectionBar = null;
 
 		if (messages.length === 0) {
 			this.el.createDiv({
@@ -86,6 +146,108 @@ export class MessageThread {
 		if (!isUser) {
 			this.lastAiBody = body;
 		}
+
+		const actions = bubble.createDiv({ cls: 'chatsave-msg-actions' });
+		const copyBtn = actions.createEl('button', {
+			cls: 'chatsave-msg-action',
+			text: 'Copy',
+		});
+		copyBtn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			void this.copyMessage(msg);
+		});
+		const delBtn = actions.createEl('button', {
+			cls: 'chatsave-msg-action',
+			text: 'Delete',
+		});
+		delBtn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			void this.deleteMessage(msg.id);
+		});
+	}
+
+	private async copyMessage(msg: ChatMessage): Promise<void> {
+		if (!msg.content.trim()) {
+			new Notice('Nothing to copy.');
+			return;
+		}
+		await navigator.clipboard.writeText(msg.content);
+		new Notice('Message copied');
+	}
+
+	private async deleteMessage(messageId: string): Promise<void> {
+		if (!this.session) return;
+		const confirmed = await new ConfirmModal(this.view.plugin.app, {
+			title: 'Delete message',
+			message: 'Delete this message?',
+			confirmLabel: 'Delete',
+		}).ask();
+		if (!confirmed) return;
+		const session = this.session;
+		await this.view.plugin.store.deleteMessage(session, messageId);
+		this.selected.delete(messageId);
+		this.view.refreshMessages();
+		await this.view.refreshList();
+	}
+
+	private toggleSelect(id: string, selected: boolean): void {
+		if (selected) {
+			this.selected.add(id);
+		} else {
+			this.selected.delete(id);
+		}
+		const bubble = this.el.querySelector(`.chatsave-msg[data-msg-id="${id}"]`);
+		bubble?.toggleClass('is-selected', selected);
+		this.updateSelectionBar();
+	}
+
+	private selectionBar: HTMLElement | null = null;
+
+	private updateSelectionBar(): void {
+		const count = this.getSelected().length;
+		if (count === 0) {
+			this.selectionBar?.remove();
+			this.selectionBar = null;
+			return;
+		}
+		if (!this.selectionBar || !this.selectionBar.isConnected) {
+			this.selectionBar = this.container.createDiv({
+				cls: 'chatsave-selection-bar',
+			});
+			this.el.after(this.selectionBar);
+			this.selectionBar.createDiv({ cls: 'chatsave-selection-count' });
+			const copyBtn = this.selectionBar.createEl('button', {
+				cls: 'mod-cta chatsave-selection-copy',
+			});
+			copyBtn.addEventListener('click', () => {
+				void this.copySelectedToClipboard();
+			});
+			const clearBtn = this.selectionBar.createEl('button', {
+				text: 'Clear',
+			});
+			clearBtn.addEventListener('click', () => {
+				this.clearSelection();
+				this.updateSelectionBar();
+			});
+		}
+		const countEl = this.selectionBar.querySelector('.chatsave-selection-count');
+		if (countEl) countEl.setText(`${count} selected`);
+		const copyBtn = this.selectionBar.querySelector<HTMLButtonElement>(
+			'.chatsave-selection-copy',
+		);
+		if (copyBtn) copyBtn.setText(`Copy selected (${count})`);
+	}
+
+	private async copySelectedToClipboard(): Promise<void> {
+		const text = this.copySelected();
+		if (!text) {
+			new Notice('No text to copy.');
+			return;
+		}
+		await navigator.clipboard.writeText(text);
+		new Notice(`Copied ${this.getSelected().length} messages`);
+		this.clearSelection();
+		this.updateSelectionBar();
 	}
 
 	private scrollToBottom(): void {

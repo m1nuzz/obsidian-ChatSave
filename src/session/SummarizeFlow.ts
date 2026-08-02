@@ -29,7 +29,13 @@ export async function runSummarizeFlow(
 	const client = plugin.clientFor(preset);
 	let summary;
 	try {
-		summary = await summarizeToMarkdown(client, raw, preset);
+		summary = await summarizeToMarkdown(
+			client,
+			raw,
+			preset,
+			undefined,
+			plugin.settings.aiLanguage,
+		);
 	} catch (err) {
 		if (err instanceof AIRequestError) {
 			new Notice(`Summarize failed: ${err.message}`);

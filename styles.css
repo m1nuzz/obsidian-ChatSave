@@ -218,6 +218,72 @@
 	line-height: 1.4;
 }
 
+.chatsave-msg-actions {
+	display: flex;
+	gap: 6px;
+	opacity: 0;
+	transition: opacity 0.15s;
+	margin-top: 2px;
+}
+
+.chatsave-msg:hover .chatsave-msg-actions {
+	opacity: 1;
+}
+
+.chatsave-msg-action {
+	background: none;
+	border: none;
+	padding: 0;
+	font-size: 0.72em;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.chatsave-msg-action:hover {
+	color: var(--text-normal);
+	text-decoration: underline;
+}
+
+.chatsave-msg-user .chatsave-msg-action {
+	color: var(--text-on-accent);
+	opacity: 0.75;
+}
+
+.chatsave-msg-user .chatsave-msg-action:hover {
+	color: var(--text-on-accent);
+	opacity: 1;
+}
+
+.chatsave-msg.is-selected {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+	border-radius: 10px;
+}
+
+.chatsave-selection-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 8px;
+	margin: 4px 0;
+	border: 1px solid var(--interactive-accent);
+	border-radius: 6px;
+	background: var(--background-secondary);
+}
+
+.chatsave-selection-count {
+	flex: 1;
+	font-size: 0.85em;
+	color: var(--text-accent);
+}
+
+.chatsave-selection-bar button {
+	padding: 2px 8px;
+	font-size: 0.8em;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
 /* --- Composer --- */
 .chatsave-composer {
 	margin-top: 8px;

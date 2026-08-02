@@ -34,8 +34,9 @@ export async function summarizeToMarkdown(
 	raw: string,
 	preset: Preset,
 	signal?: AbortSignal,
+	language?: string,
 ): Promise<SummaryResult> {
-	const messages = buildSummaryPrompt(raw);
+	const messages = buildSummaryPrompt(raw, language);
 	let completion;
 	try {
 		completion = await client.chat({

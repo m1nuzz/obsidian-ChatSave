@@ -103,6 +103,7 @@ export interface ConfirmModalOptions {
  */
 export class ConfirmModal extends Modal {
 	private resolveFn: ((value: boolean) => void) | null = null;
+	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
 	constructor(
 		app: App,
@@ -117,6 +118,17 @@ export class ConfirmModal extends Modal {
 		contentEl.createEl('h2', { text: this.options.title });
 		contentEl.createEl('p', { text: this.options.message });
 
+		this.keyHandler = (e: KeyboardEvent) => {
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				this.confirm();
+			} else if (e.key === 'Escape') {
+				e.preventDefault();
+				this.cancel();
+			}
+		};
+		contentEl.addEventListener('keydown', this.keyHandler);
+
 		new Setting(contentEl)
 			.addButton((button) =>
 				button
@@ -130,6 +142,10 @@ export class ConfirmModal extends Modal {
 	}
 
 	onClose(): void {
+		if (this.keyHandler) {
+			this.contentEl.removeEventListener('keydown', this.keyHandler);
+			this.keyHandler = null;
+		}
 		this.contentEl.empty();
 	}
 

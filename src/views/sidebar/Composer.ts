@@ -70,6 +70,12 @@ export class Composer {
 		});
 		summarizeBtn.addEventListener('click', () => void this.summarize());
 
+		const copyAllBtn = buttons.createEl('button', {
+			text: 'Copy all messages',
+			cls: 'chatsave-copy-all-btn',
+		});
+		copyAllBtn.addEventListener('click', () => void this.copyAllMessages());
+
 		this.sendBtn = buttons.createEl('button', {
 			text: 'Send',
 			cls: 'mod-cta chatsave-send-btn',
@@ -86,6 +92,13 @@ export class Composer {
 
 	setSession(session: ChatSession): void {
 		this.activeSession = session;
+		this.textarea.value = '';
+		this.counterEl.setText('0');
+	}
+
+	/** Clear the active session (e.g. the last one was deleted). */
+	clearSession(): void {
+		this.activeSession = null;
 		this.textarea.value = '';
 		this.counterEl.setText('0');
 	}
@@ -127,8 +140,22 @@ export class Composer {
 	private async send(): Promise<void> {
 		const raw = this.textarea.value;
 		if (!raw.trim()) return;
-		if (!this.activeSession) return;
 		if (this.streaming) return;
+
+		// Auto-create a session on first send so the composer works immediately
+		// (e.g. on first launch when no session exists yet).
+		if (!this.activeSession) {
+			const preset = this.view.plugin.getActivePreset();
+			const session = await this.view.plugin.store.create({
+				title: 'New chat',
+				model: this.view.plugin.settings.defaultModel,
+				presetId: preset?.id,
+			});
+			this.view.setActiveSession(session);
+			await this.view.refreshList();
+		}
+		const session = this.activeSession;
+		if (!session) return;
 
 		// Slash command: /ai <instruction> edits the active note (T10).
 		if (raw.trimStart().startsWith('/ai ')) {
@@ -151,7 +178,7 @@ export class Composer {
 			presetId: preset?.id,
 			model: preset?.model ?? this.view.plugin.settings.defaultModel,
 		};
-		await this.view.plugin.store.appendMessage(this.activeSession, userMsg);
+		await this.view.plugin.store.appendMessage(session, userMsg);
 		await this.view.refreshList();
 		this.view.refreshMessages();
 
@@ -168,7 +195,6 @@ export class Composer {
 		this.streamBtn.removeClass('is-hidden');
 
 		const client = this.view.plugin.clientFor(preset);
-		const session = this.activeSession;
 		const messages = buildMessages(session, preset, {
 			maxHistoryMessages: this.view.plugin.settings.maxHistoryMessages,
 			defaultSystemPrompt: this.view.plugin.settings.systemPrompt,
@@ -300,6 +326,24 @@ export class Composer {
 
 	private stop(): void {
 		this.abortController?.abort();
+	}
+
+	private async copyAllMessages(): Promise<void> {
+		if (!this.activeSession) {
+			new Notice('No active session to copy.');
+			return;
+		}
+		const text = this.activeSession.messages
+			.filter((m) => m.role === 'user' || m.role === 'assistant')
+			.map((m) => m.content)
+			.filter((c) => c.trim().length > 0)
+			.join('\n\n');
+		if (!text) {
+			new Notice('Nothing to copy.');
+			return;
+		}
+		await navigator.clipboard.writeText(text);
+		new Notice('All messages copied');
 	}
 
 	private async summarize(): Promise<void> {

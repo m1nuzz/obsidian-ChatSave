@@ -108,6 +108,16 @@ describe('buildSummaryPrompt', () => {
 		expect(messages[0]?.content).toContain('Title:');
 		expect(messages[1]).toEqual({ role: 'user', content: 'raw body' });
 	});
+
+	it('adds a language hint when one is provided', () => {
+		const messages = buildSummaryPrompt('raw body', 'Russian');
+		expect(messages[0]?.content).toContain('in Russian');
+	});
+
+	it('omits the language hint for "auto"', () => {
+		const messages = buildSummaryPrompt('raw body', 'auto');
+		expect(messages[0]?.content).not.toContain('in auto');
+	});
 });
 
 describe('buildContinuationPrompt', () => {
@@ -115,5 +125,10 @@ describe('buildContinuationPrompt', () => {
 		const messages = buildContinuationPrompt('context...', 'continue');
 		expect(messages[1]?.content).toContain('context...');
 		expect(messages[1]?.content).toContain('continue');
+	});
+
+	it('adds a language hint when one is provided', () => {
+		const messages = buildContinuationPrompt('ctx', 'go on', 'French');
+		expect(messages[0]?.content).toContain('in French');
 	});
 });

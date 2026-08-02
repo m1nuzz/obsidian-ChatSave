@@ -2,6 +2,25 @@ import { App, PluginSettingTab, Setting } from 'obsidian';
 import type ChatSavePlugin from './main';
 import type { PluginSettings, Preset } from './types/data-contracts';
 
+/** Known provider base URLs for the endpoint quick-pick. */
+export const PROVIDER_ENDPOINTS: Record<Exclude<Preset['provider'], undefined>, string> = {
+	openai: 'https://api.openai.com/v1',
+	gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
+	claude: 'https://api.anthropic.com/v1',
+	custom: '',
+};
+
+/** Infer which provider a base URL belongs to, else `custom`. */
+export function detectProvider(baseUrl: string): Preset['provider'] {
+	const url = baseUrl.toLowerCase();
+	if (url.includes('openai.com')) return 'openai';
+	if (url.includes('googleapis.com') || url.includes('generativelanguage')) {
+		return 'gemini';
+	}
+	if (url.includes('anthropic.com')) return 'claude';
+	return 'custom';
+}
+
 export const DEFAULT_SETTINGS: PluginSettings = {
 	sessionFolder: 'chatsave',
 	hideSessionFolder: true,
@@ -13,6 +32,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	systemPrompt: 'You are a helpful assistant embedded in Obsidian.',
 	streamResponses: true,
 	maxHistoryMessages: 12,
+	aiLanguage: 'English',
 	summaryFolder: 'AI',
 	pinLinkTemplate: '[[{id} {title}]]',
 	showSelectionToolbar: true,
@@ -125,6 +145,36 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}),
 			);
+
+		new Setting(containerEl)
+			.setName('AI note language')
+			.setDesc('Language the AI should write summaries and notes in.')
+			.addDropdown((dropdown) => {
+				const languages = [
+					'Auto',
+					'English',
+					'Russian',
+					'German',
+					'French',
+					'Spanish',
+					'Italian',
+					'Portuguese',
+					'Dutch',
+					'Polish',
+					'Ukrainian',
+					'Japanese',
+					'Chinese',
+					'Korean',
+				];
+				for (const lang of languages) {
+					dropdown.addOption(lang, lang);
+				}
+				dropdown.setValue(this.plugin.settings.aiLanguage);
+				dropdown.onChange(async (value) => {
+					this.plugin.settings.aiLanguage = value;
+					await this.plugin.saveSettings();
+				});
+			});
 
 		new Setting(containerEl).setName('Editor integration').setHeading();
 
@@ -248,12 +298,29 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 
 		new Setting(section)
 			.setName('Base URL')
+			.addDropdown((dropdown) => {
+				dropdown
+					.addOption('openai', 'OpenAI')
+					.addOption('gemini', 'Gemini')
+					.addOption('claude', 'Claude')
+					.addOption('custom', 'Custom')
+					.setValue(detectProvider(preset.baseUrl) ?? 'custom')
+					.onChange(async (value) => {
+						if (value === 'custom') return;
+						const provider = value as Exclude<Preset['provider'], undefined>;
+						preset.provider = provider;
+						preset.baseUrl = PROVIDER_ENDPOINTS[provider] ?? '';
+						await this.plugin.saveSettings();
+						rerender();
+					});
+			})
 			.addText((text) =>
 				text
 					.setPlaceholder('https://api.openai.com/v1')
 					.setValue(preset.baseUrl)
 					.onChange(async (value) => {
 						preset.baseUrl = value.trim();
+						preset.provider = detectProvider(value) ?? 'custom';
 						await this.plugin.saveSettings();
 					}),
 			);

@@ -104,6 +104,9 @@ export class SessionList {
 		}).ask();
 		if (!confirmed) return;
 		await this.view.plugin.store.deleteSoft(id);
+		if (this.view.getActiveSession()?.id === id) {
+			this.view.clearActiveSession();
+		}
 		await this.render();
 	}
 }

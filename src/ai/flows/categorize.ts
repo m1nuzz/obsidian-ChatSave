@@ -27,8 +27,9 @@ export async function categorizeToFolder(
 	content: string,
 	preset: Preset,
 	signal?: AbortSignal,
+	language?: string,
 ): Promise<string> {
-	const messages = buildCategorizePrompt(content);
+	const messages = buildCategorizePrompt(content, language);
 	let completion;
 	try {
 		completion = await client.chat({

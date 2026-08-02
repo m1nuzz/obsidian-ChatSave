@@ -27,8 +27,7 @@ export class PinBar {
 		if (!session || session.source.kind === 'none') {
 			this.el.addClass('is-hidden');
 			return;
-		}
-		this.el.empty();
+		}		this.el.empty();
 		this.el.removeClass('is-hidden');
 
 		const notePath = session.source.notePath;
@@ -62,6 +61,11 @@ export class PinBar {
 		} else {
 			this.view.plugin.notify(`Note not found: ${notePath}`);
 		}
+	}
+
+	/** Hide the pin bar (no pinned note). */
+	clear(): void {
+		if (this.el) this.el.addClass('is-hidden');
 	}
 
 	private async unpin(

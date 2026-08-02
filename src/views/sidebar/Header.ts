@@ -1,12 +1,16 @@
+import { setIcon } from 'obsidian';
 import type { ChatSaveView } from '../ChatSaveView';
 
 /**
- * Top bar of the ChatSave sidebar: preset selector + "New chat" button.
+ * Top bar of the ChatSave sidebar: preset selector + fullscreen toggle +
+ * "New chat" button. The fullscreen button reflects the current location
+ * (sidebar vs main area) so it can always move the chat back.
  */
 export class Header {
 	private view: ChatSaveView;
 	private container: HTMLElement;
 	private presetSelect!: HTMLSelectElement;
+	private expandBtn!: HTMLButtonElement;
 
 	constructor(view: ChatSaveView, container: HTMLElement) {
 		this.view = view;
@@ -23,13 +27,11 @@ export class Header {
 			void this.view.plugin.saveSettings();
 		});
 
-		const expandBtn = el.createEl('button', {
-			text: '⛶',
+		this.expandBtn = el.createEl('button', {
 			cls: 'chatsave-expand-btn',
 		});
-		expandBtn.setAttribute('aria-label', 'Expand to full screen (within Obsidian)');
-		expandBtn.setAttribute('title', 'Expand to full screen');
-		expandBtn.addEventListener('click', () => void this.view.expand());
+		this.expandBtn.addEventListener('click', () => void this.view.toggleFullscreen());
+		this.renderExpandIcon();
 
 		const newBtn = el.createEl('button', {
 			text: 'New chat',
@@ -38,6 +40,18 @@ export class Header {
 		newBtn.addEventListener('click', () => void this.view.newSession());
 
 		this.renderPresets();
+	}
+
+	/** Icon + tooltip depend on whether the view is in the sidebar or expanded. */
+	private renderExpandIcon(): void {
+		const inSidebar = this.view.isInSidebar();
+		this.expandBtn.empty();
+		setIcon(this.expandBtn, inSidebar ? 'maximize-2' : 'panel-right');
+		this.expandBtn.setAttribute(
+			'aria-label',
+			inSidebar ? 'Expand to full screen' : 'Move back to sidebar',
+		);
+		this.expandBtn.title = inSidebar ? 'Expand to full screen' : 'Move back to sidebar';
 	}
 
 	renderPresets(): void {

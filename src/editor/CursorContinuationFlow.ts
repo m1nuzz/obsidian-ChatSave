@@ -66,7 +66,11 @@ export async function runContinuation(
 
 	const fullText = editor.getValue();
 	const context = buildContextAbove(fullText, cursorOffset);
-	const messages = buildContinuationPrompt(context, instruction);
+	const messages = buildContinuationPrompt(
+		context,
+		instruction,
+		plugin.settings.aiLanguage,
+	);
 
 	const client = plugin.clientFor(preset);
 	let responseText: string;

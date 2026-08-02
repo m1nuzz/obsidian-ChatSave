@@ -22,7 +22,7 @@ export async function runPatchOnActiveNote(
 	const editor = view.editor;
 	const fullText = editor.getValue();
 	const client = plugin.clientFor(preset);
-	const messages = buildPatchPrompt(fullText, instruction, preset);
+	const messages = buildPatchPrompt(fullText, instruction, preset, plugin.settings.aiLanguage);
 
 	let responseText: string;
 	try {
@@ -83,7 +83,7 @@ export async function runSelectionPatch(
 
 	const fullText = editor.getValue();
 	const client = plugin.clientFor(preset);
-	const messages = buildPatchPrompt(fullText, instruction, preset);
+	const messages = buildPatchPrompt(fullText, instruction, preset, plugin.settings.aiLanguage);
 
 	let responseText: string;
 	try {

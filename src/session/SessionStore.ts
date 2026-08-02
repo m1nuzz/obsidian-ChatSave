@@ -75,6 +75,7 @@ export class SessionStore {
 			try {
 				const raw = await this.app.vault.read(file);
 				const { session } = deserializeSession(raw, file.basename);
+				if (session.archived) continue;
 				const lastAssistant = [...session.messages]
 					.reverse()
 					.find((m) => m.role === 'assistant');
@@ -143,6 +144,13 @@ export class SessionStore {
 	/** Append a message and persist. Convenience wrapper for the composer. */
 	async appendMessage(session: ChatSession, msg: ChatMessage): Promise<void> {
 		session.messages.push(msg);
+		session.updated = new Date().toISOString();
+		await this.save(session);
+	}
+
+	/** Remove a single message from a session and persist. */
+	async deleteMessage(session: ChatSession, messageId: string): Promise<void> {
+		session.messages = session.messages.filter((m) => m.id !== messageId);
 		session.updated = new Date().toISOString();
 		await this.save(session);
 	}

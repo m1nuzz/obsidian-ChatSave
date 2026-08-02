@@ -108,7 +108,13 @@ export class SummaryCategoryModal extends Modal {
 		this.autoBtn.setButtonText('Categorizing…');
 		try {
 			const client = this.plugin.clientFor(this.options.preset);
-			const folder = await categorizeToFolder(client, content, this.options.preset);
+			const folder = await categorizeToFolder(
+				client,
+				content,
+				this.options.preset,
+				undefined,
+				this.plugin.settings.aiLanguage,
+			);
 			this.value = folder;
 			this.input.setValue(folder);
 		} catch (err) {

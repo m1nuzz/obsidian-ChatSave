@@ -1,92 +1,92 @@
-# Obsidian Sample Plugin
+# ChatSave
 
-This is a sample plugin for Obsidian (https://obsidian.md).
+An AI chat bridge for Obsidian. Keep your chat drafts as notes, send them to an
+AI model, and summarize them back into your vault — all without leaving
+Obsidian.
 
-This project uses TypeScript to provide type checking and documentation.
-The repo depends on the latest plugin API (obsidian.d.ts) in TypeScript Definition format, which contains TSDoc comments describing what it does.
+## Features
 
-This sample plugin demonstrates some of the basic functionality the plugin API can do.
+- **Draft-board chat**: type a message and press **Send** or **Enter** — it's
+  saved to your vault as a chat note. The AI isn't invoked unless you ask for it.
+- **Messenger-style thread**: messages appear as User/AI bubbles with the send
+  date and time, Telegram-style. Drag across bubbles to select several and copy
+  them at once.
+- **AI mode**: toggle **AI mode: on** to send your message plus the recent
+  history to the model and stream the reply into the chat.
+- **Summarize to file**: one-click summarize of a chat into a clean markdown
+  note. Choose a folder manually, save at the vault root, or let the AI
+  auto-categorize it.
+- **Editor integration**: select text in a note and use the floating AI button,
+  the inline cursor-continuation button (✨), or the `/ai <instruction>` command
+  to edit your notes with search/replace patches and a diff preview.
+- **Presets**: named bundles of base URL, API key and model. Quick-pick a
+  provider (OpenAI / Gemini / Claude / Custom) and the endpoint fills in
+  automatically.
+- **Language control**: pick the language the AI should write summaries and
+  notes in.
+- **Copy actions**: per-message copy/delete buttons on every bubble, plus a
+  **Copy all messages** button next to the composer.
 
-- Adds a ribbon icon, which shows a Notice when clicked.
-- Adds a command "Open modal (simple)" which opens a Modal.
-- Adds a plugin setting tab to the settings page.
-- Registers a global click event and outputs a Notice on click.
-- Registers a global interval which logs 'setInterval' to the console.
+## Quick start
 
-## First time developing plugins?
+1. Install the plugin (see below).
+2. Open ChatSave settings and add a **preset** (base URL + API key + model).
+3. Click the ChatSave ribbon icon to open the chat.
+4. Type a message and press **Enter** — the draft is saved immediately.
 
-Quick starting guide for new plugin devs:
+## Commands
 
-- Check if [someone already developed a plugin for what you want](https://obsidian.md/plugins)! There might be an existing plugin similar enough that you can partner up with.
-- Make a copy of this repo as a template with the "Use this template" button (login to GitHub if you don't see it).
-- Clone your repo to a local development folder. For convenience, you can place this folder in your `.obsidian/plugins/your-plugin-name` folder.
-- Install NodeJS, then run `npm i` in the command line under your repo folder.
-- Run `npm run dev` to compile your plugin from `src/main.ts` to `main.js`.
-- Make changes to `src/main.ts` (or create new `.ts` files). Those changes should be automatically compiled into `main.js`.
-- Reload Obsidian to load the new version of your plugin.
-- Enable plugin in settings window.
-- For updates to the Obsidian API run `npm update` in the command line under your repo folder.
+| Command           | Description                          |
+| ----------------- | ------------------------------------ |
+| Open chat         | Open the ChatSave view in the sidebar |
 
-## Releasing new releases
+## Settings
 
-- Update your `manifest.json` with your new version number, such as `1.0.1`, and the minimum Obsidian version required for your latest release.
-- Update your `versions.json` file with `"new-plugin-version": "minimum-obsidian-version"` so older versions of Obsidian can download an older version of your plugin that's compatible.
-- Create new GitHub release using your new version number as the "Tag version". Use the exact version number, don't include a prefix `v`. See here for an example: https://github.com/obsidianmd/obsidian-sample-plugin/releases
-- Upload the files `manifest.json`, `main.js`, `styles.css` as binary attachments. Note: The manifest.json file must be in two places, first the root path of your repository and also in the release.
-- Publish the release.
+- **Storage**: session folder, hide-from-explorer toggle, filename template.
+- **Summary output**: default folder for summarized notes.
+- **Chat behaviour**: stream responses, max history messages, AI note language.
+- **Editor integration**: selection toolbar, cursor button, cursor position.
+- **Presets**: per-provider base URL/API key/model with a quick provider picker.
 
-> You can simplify the version bump process by running `npm version patch`, `npm version minor` or `npm version major` after updating `minAppVersion` manually in `manifest.json`.
-> The command will bump version in `manifest.json` and `package.json`, and add the entry for the new version to `versions.json`
+## Requirements
 
-## Adding your plugin to the community plugin list
+- Obsidian (desktop; the plugin sets `isDesktopOnly`).
+- An API key for the model provider you use (OpenAI, Gemini, Claude, or any
+  OpenAI-compatible endpoint).
 
-- Check the [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines).
-- Publish an initial version.
-- Make sure you have a `README.md` file in the root of your repo.
-- Make a pull request at https://github.com/obsidianmd/obsidian-releases to add your plugin.
+## Development
 
-## How to use
+- Node.js 18+ (LTS recommended), npm, esbuild.
+- `npm install`
+- `npm run dev` — watch mode, rebuilds `main.js` on every change.
+- `npm run build` — production build.
+- `npm run lint` — ESLint.
+- `npm test` — unit tests (Vitest).
+- `npx tsc -noEmit -skipLibCheck` — type check.
 
-- Clone this repo.
-- Make sure your NodeJS is at least v18 (`node --version`).
-- `npm i` to install dependencies.
-- `npm run dev` to start compilation in watch mode.
+### Installing manually
 
-## Manually installing the plugin
+Copy `main.js`, `manifest.json` and `styles.css` into your vault at:
 
-- Copy over `main.js`, `styles.css`, `manifest.json` to your vault `VaultFolder/.obsidian/plugins/your-plugin-id/`.
-
-## Improve code quality with eslint
-
-- [ESLint](https://eslint.org/) is a tool that analyzes your code to quickly find problems. You can run ESLint against your plugin to find common bugs and ways to improve your code.
-- This project already has eslint preconfigured, you can invoke a check by running`npm run lint`
-- Together with a custom eslint [plugin](https://github.com/obsidianmd/eslint-plugin) for Obsidan specific code guidelines.
-- A GitHub action is preconfigured to automatically lint every commit on all branches.
-
-## Funding URL
-
-You can include funding URLs where people who use your plugin can financially support it.
-
-The simple way is to set the `fundingUrl` field to your link in your `manifest.json` file:
-
-```json
-{
-	"fundingUrl": "https://buymeacoffee.com"
-}
+```
+<VaultFolder>/.obsidian/plugins/chatsave/
 ```
 
-If you have multiple URLs, you can also do:
+Then enable **ChatSave** in **Settings → Community plugins**.
 
-```json
-{
-	"fundingUrl": {
-		"Buy Me a Coffee": "https://buymeacoffee.com",
-		"GitHub Sponsor": "https://github.com/sponsors",
-		"Patreon": "https://www.patreon.com/"
-	}
-}
-```
+## Releasing
 
-## API Documentation
+- Bump the `version` in `manifest.json` (SemVer, no leading `v`).
+- Add the mapping in `versions.json` (plugin version → `minAppVersion`).
+- Build and attach `main.js`, `manifest.json`, `styles.css` to a GitHub release
+  whose tag matches the `manifest.json` version.
 
-See https://docs.obsidian.md
+## License
+
+MIT. See `LICENSE`.
+
+## Privacy
+
+- Local-first: chat drafts are stored in your vault as markdown files.
+- API keys are stored in the plugin's `data.json` and only sent to the provider
+  you configure. No telemetry or third-party services.

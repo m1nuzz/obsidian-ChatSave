@@ -14,6 +14,7 @@ function settings(overrides: Partial<PluginSettings> = {}): PluginSettings {
 		systemPrompt: 'You are a helpful assistant.',
 		streamResponses: true,
 		maxHistoryMessages: 12,
+		aiLanguage: 'English',
 		summaryFolder: 'AI',
 		pinLinkTemplate: '[[{id} {title}]]',
 		showSelectionToolbar: true,
@@ -95,14 +96,14 @@ describe('SessionStore', () => {
 		const { app } = makeVault();
 		const store = new SessionStore(app, settings());
 		const s1 = await store.create({ title: 'Older' });
-		await new Promise((r) => window.setTimeout(r, 5));
-		const s2 = await store.create({ title: 'Newer' });
 		await store.appendMessage(s1, {
 			id: 'm1',
 			role: 'assistant',
 			content: 'some preview text',
 			timestamp: '2026-01-01T00:00:00.000Z',
 		});
+		await new Promise((r) => window.setTimeout(r, 5));
+		const s2 = await store.create({ title: 'Newer' });
 		const entries = await store.list();
 		expect(entries).toHaveLength(2);
 		expect(entries[0]?.sessionId).toBe(s2.id);
@@ -120,6 +121,38 @@ describe('SessionStore', () => {
 		expect(files.has(`chatsave/${session.id} New chat.md`)).toBe(true);
 		const reloaded = await store.loadById(session.id);
 		expect(reloaded?.archived).toBe(true);
+	});
+
+	it('list excludes archived sessions', async () => {
+		const { app } = makeVault();
+		const store = new SessionStore(app, settings());
+		const active = await store.create({ title: 'Active' });
+		const archived = await store.create({ title: 'Archived' });
+		await store.deleteSoft(archived.id);
+		const entries = await store.list();
+		expect(entries).toHaveLength(1);
+		expect(entries[0]?.sessionId).toBe(active.id);
+	});
+
+	it('deleteMessage removes a single message and persists', async () => {
+		const { app } = makeVault();
+		const store = new SessionStore(app, settings());
+		const session = await store.create();
+		await store.appendMessage(session, {
+			id: 'keep',
+			role: 'user',
+			content: 'keep me',
+			timestamp: '2026-01-01T00:00:00.000Z',
+		});
+		await store.appendMessage(session, {
+			id: 'remove',
+			role: 'user',
+			content: 'drop me',
+			timestamp: '2026-01-01T00:00:00.000Z',
+		});
+		await store.deleteMessage(session, 'remove');
+		const reloaded = await store.loadById(session.id);
+		expect(reloaded?.messages.map((m) => m.id)).toEqual(['keep']);
 	});
 
 	it('loadById returns null for a missing session', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, mergeSettings } from './settings';
+import { DEFAULT_SETTINGS, mergeSettings, detectProvider } from './settings';
 
 describe('mergeSettings', () => {
 	it('returns defaults when nothing is loaded', () => {
@@ -35,5 +35,20 @@ describe('mergeSettings', () => {
 	it('keeps default presets when loaded presets are missing', () => {
 		const merged = mergeSettings({ presets: undefined });
 		expect(merged.presets).toEqual(DEFAULT_SETTINGS.presets);
+	});
+});
+
+describe('detectProvider', () => {
+	it('detects OpenAI, Gemini and Claude base URLs', () => {
+		expect(detectProvider('https://api.openai.com/v1')).toBe('openai');
+		expect(
+			detectProvider('https://generativelanguage.googleapis.com/v1beta/openai'),
+		).toBe('gemini');
+		expect(detectProvider('https://api.anthropic.com/v1')).toBe('claude');
+	});
+
+	it('falls back to custom for unknown URLs', () => {
+		expect(detectProvider('https://my-proxy.example.com/v1')).toBe('custom');
+		expect(detectProvider('')).toBe('custom');
 	});
 });

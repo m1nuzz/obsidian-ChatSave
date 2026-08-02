@@ -101,6 +101,8 @@ export interface Preset {
   systemPrompt?: string; // optional default system prompt
   temperature?: number;  // 0..2, OpenAI default 1
   maxTokens?: number;
+  /** Endpoint provider preset that the base URL belongs to. */
+  provider?: 'openai' | 'gemini' | 'claude' | 'custom';
   /** Cached list returned by GET /v1/models; refreshed manually. */
   cachedModels?: { id: string; created?: number; ownedBy?: string }[];
   cachedAt?: string;     // ISO 8601 of last fetch
@@ -138,6 +140,8 @@ export interface PluginSettings {
   streamResponses: boolean;
   /** Max history messages to send to the model (context-window guard). */
   maxHistoryMessages: number;
+  /** Language the AI should write summaries/notes in (e.g. "English"). */
+  aiLanguage: string;
 
   // --- Workflow 1: Draft → Summary ---
   /** Folder AI-summarized notes get filed into. Default `AI/`. */
