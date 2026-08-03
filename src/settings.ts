@@ -7,6 +7,8 @@ export const PROVIDER_ENDPOINTS: Record<Exclude<Preset['provider'], undefined>, 
 	openai: 'https://api.openai.com/v1',
 	gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
 	claude: 'https://api.anthropic.com/v1',
+	groq: 'https://api.groq.com/openai/v1',
+	cerebras: 'https://api.cerebras.ai/v1',
 	custom: '',
 };
 
@@ -18,6 +20,8 @@ export function detectProvider(baseUrl: string): Preset['provider'] {
 		return 'gemini';
 	}
 	if (url.includes('anthropic.com')) return 'claude';
+	if (url.includes('groq.com')) return 'groq';
+	if (url.includes('cerebras.ai')) return 'cerebras';
 	return 'custom';
 }
 
@@ -38,6 +42,10 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	showSelectionToolbar: true,
 	showCursorButton: true,
 	cursorButtonPosition: 'eol',
+	showAiModeButton: true,
+	showSummarizeButton: true,
+	showCopyAllButton: true,
+	showSummarizeClipboardButton: true,
 };
 
 /**
@@ -176,6 +184,52 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 				});
 			});
 
+		new Setting(containerEl).setName('Composer buttons').setHeading();
+		new Setting(containerEl)
+			.setName('Show AI mode toggle')
+			.setDesc('Show the "AI mode" switch under the chat input.')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showAiModeButton)
+					.onChange(async (value) => {
+						this.plugin.settings.showAiModeButton = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+		new Setting(containerEl)
+			.setName('Show "summarize to file"')
+			.setDesc('Show the "summarize to file" button under the chat input.')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showSummarizeButton)
+					.onChange(async (value) => {
+						this.plugin.settings.showSummarizeButton = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+		new Setting(containerEl)
+			.setName('Show "summarize to clipboard"')
+			.setDesc('Show the "summarize to clipboard" button under the chat input.')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showSummarizeClipboardButton)
+					.onChange(async (value) => {
+						this.plugin.settings.showSummarizeClipboardButton = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+		new Setting(containerEl)
+			.setName('Show "copy all messages"')
+			.setDesc('Show the "copy all messages" button under the chat input.')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.showCopyAllButton)
+					.onChange(async (value) => {
+						this.plugin.settings.showCopyAllButton = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+
 		new Setting(containerEl).setName('Editor integration').setHeading();
 
 		new Setting(containerEl)
@@ -268,6 +322,9 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 		const isActive = preset.id === this.plugin.settings.activePresetId;
 		const section = containerEl.createDiv({ cls: 'chatsave-preset-row' });
 		const heading = section.createDiv({ cls: 'chatsave-preset-heading' });
+		let presetProviderDropdown:
+			| import('obsidian').DropdownComponent
+			| undefined;
 
 		const nameEl = heading.createEl('strong', {
 			text: isActive ? `${preset.name} (active)` : preset.name,
@@ -298,11 +355,14 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 
 		new Setting(section)
 			.setName('Base URL')
+			.setDesc('Pick a provider to auto-fill the endpoint, or type a custom one.')
 			.addDropdown((dropdown) => {
 				dropdown
 					.addOption('openai', 'OpenAI')
 					.addOption('gemini', 'Gemini')
 					.addOption('claude', 'Claude')
+					.addOption('groq', 'Groq')
+					.addOption('cerebras', 'Cerebras')
 					.addOption('custom', 'Custom')
 					.setValue(detectProvider(preset.baseUrl) ?? 'custom')
 					.onChange(async (value) => {
@@ -313,6 +373,7 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 						rerender();
 					});
+				presetProviderDropdown = dropdown;
 			})
 			.addText((text) =>
 				text
@@ -321,7 +382,21 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						preset.baseUrl = value.trim();
 						preset.provider = detectProvider(value) ?? 'custom';
+						presetProviderDropdown?.setValue(preset.provider);
 						await this.plugin.saveSettings();
+					}),
+			)
+			.addButton((button) =>
+				button
+					.setButtonText('Test endpoint')
+					.setWarning()
+					.onClick(async () => {
+						const result = await this.plugin.testEndpoint(preset);
+						new (await import('obsidian')).Notice(
+							result.ok
+								? `Endpoint OK: ${result.message}`
+								: `Endpoint failed: ${result.message}`,
+						);
 					}),
 			);
 

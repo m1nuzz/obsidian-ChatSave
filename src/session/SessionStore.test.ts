@@ -20,6 +20,10 @@ function settings(overrides: Partial<PluginSettings> = {}): PluginSettings {
 		showSelectionToolbar: true,
 		showCursorButton: true,
 		cursorButtonPosition: 'eol',
+		showAiModeButton: true,
+		showSummarizeButton: true,
+		showSummarizeClipboardButton: true,
+		showCopyAllButton: true,
 		...overrides,
 	};
 }

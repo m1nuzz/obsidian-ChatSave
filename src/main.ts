@@ -77,12 +77,13 @@ export default class ChatSavePlugin extends Plugin {
 		workspace.setActiveLeaf(leaf, { focus: true });
 	}
 
-	/** Get (creating if needed) an AIClient for a preset. */
+	/** Get (creating if needed) an AIClient for a preset's current config. */
 	clientFor(preset: Preset): AIClient {
-		let client = this.clients.get(preset.id);
+		const key = `${preset.baseUrl}\u0000${preset.apiKey}`;
+		let client = this.clients.get(key);
 		if (!client) {
 			client = new AIClient({ baseUrl: preset.baseUrl, apiKey: preset.apiKey });
-			this.clients.set(preset.id, client);
+			this.clients.set(key, client);
 		}
 		return client;
 	}
@@ -99,6 +100,18 @@ export default class ChatSavePlugin extends Plugin {
 	async fetchModels(preset: Preset): Promise<ModelInfo[]> {
 		const client = this.clientFor(preset);
 		return client.listModels();
+	}
+
+	/** Quick connectivity check against the preset's endpoint. */
+	async testEndpoint(preset: Preset): Promise<{ ok: boolean; message: string }> {
+		const client = this.clientFor(preset);
+		try {
+			const models = await client.listModels();
+			return { ok: true, message: `Connected (${models.length} models)` };
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return { ok: false, message };
+		}
 	}
 
 	getActivePreset(): Preset | undefined {
@@ -122,6 +135,12 @@ export default class ChatSavePlugin extends Plugin {
 	async runSummarize(session: ChatSession, preset: Preset): Promise<void> {
 		const { runSummarizeFlow } = await import('./session/SummarizeFlow');
 		await runSummarizeFlow(this, session, preset);
+	}
+
+	/** Summarize-to-Clipboard workflow: copies the summary, creates no file. */
+	async runSummarizeToClipboard(session: ChatSession, preset: Preset): Promise<void> {
+		const { runSummarizeToClipboard } = await import('./session/SummarizeFlow');
+		await runSummarizeToClipboard(this, session, preset);
 	}
 
 	/** Get the Obsidian Editor from a CM6 editor view (T11/T12). */

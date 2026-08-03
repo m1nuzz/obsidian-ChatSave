@@ -102,7 +102,7 @@ export interface Preset {
   temperature?: number;  // 0..2, OpenAI default 1
   maxTokens?: number;
   /** Endpoint provider preset that the base URL belongs to. */
-  provider?: 'openai' | 'gemini' | 'claude' | 'custom';
+  provider?: 'openai' | 'gemini' | 'claude' | 'groq' | 'cerebras' | 'custom';
   /** Cached list returned by GET /v1/models; refreshed manually. */
   cachedModels?: { id: string; created?: number; ownedBy?: string }[];
   cachedAt?: string;     // ISO 8601 of last fetch
@@ -156,6 +156,16 @@ export interface PluginSettings {
   showCursorButton: boolean;
   /** Position of the cursor button: end-of-line or end-of-block. */
   cursorButtonPosition: "eol" | "eob";
+
+  // --- Composer visibility ---
+  /** Whether the "AI mode" toggle under the chat is shown. */
+  showAiModeButton: boolean;
+  /** Whether the "Summarize to file" button is shown. */
+  showSummarizeButton: boolean;
+  /** Whether the "Copy all messages" button is shown. */
+  showCopyAllButton: boolean;
+  /** Whether the "Summarize to clipboard" button is shown. */
+  showSummarizeClipboardButton: boolean;
 }
 
 // ---------------------------------------------------------------------------

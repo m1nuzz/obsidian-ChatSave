@@ -67,6 +67,7 @@ export const Modal = class Modal {
 	close() {}
 };
 export const Notice = class Notice {};
+export const setIcon = () => {};
 export const ItemView = class ItemView {};
 export const WorkspaceLeaf = class WorkspaceLeaf {};
 export const MarkdownView = class MarkdownView {

@@ -1,4 +1,4 @@
-import { Notice } from 'obsidian';
+import { Notice, setIcon } from 'obsidian';
 import type { ChatSaveView } from '../ChatSaveView';
 import type { ChatMessage, ChatSession } from '../../types/data-contracts';
 import { ConfirmModal } from '../../ui/modals';
@@ -15,8 +15,9 @@ export function formatMessageTime(iso: string): string {
 /**
  * Messenger-style thread. Each message renders as a bubble with an author
  * ("User" / "AI"), a date-time header and the message body, plus per-message
- * Copy / Delete actions. Supports Telegram-style drag-to-select for batch
- * copying. Streaming updates the last AI bubble in place.
+ * icon Copy / Delete actions. Supports Telegram-style drag-to-select for batch
+ * copying; pressing on the message *body* keeps native text selection so you
+ * can still select letters/words. Streaming updates the last AI bubble.
  */
 export class MessageThread {
 	private view: ChatSaveView;
@@ -37,12 +38,16 @@ export class MessageThread {
 	render(): void {
 		this.el = this.container.createDiv({ cls: 'chatsave-thread' });
 		this.el.addEventListener('mousedown', (e) => {
-			const bubble = (e.target as HTMLElement).closest('.chatsave-msg');
+			const target = e.target as HTMLElement;
+			// Ignore presses on the message actions row.
+			if (target.closest('.chatsave-msg-actions')) return;
+			const bubble = target.closest('.chatsave-msg');
 			if (!bubble || !this.session) return;
 			const id = bubble.getAttribute('data-msg-id');
 			if (!id) return;
-			// Don't start a drag when the user clicks an action button.
-			if ((e.target as HTMLElement).closest('.chatsave-msg-actions')) return;
+			// Pressing on the message body keeps native text selection so users
+			// can select letters/words inside a bubble.
+			if (target.closest('.chatsave-msg-body')) return;
 			this.mouseDown = true;
 			this.dragStart = id;
 			if (!e.shiftKey) this.clearSelection();
@@ -51,7 +56,9 @@ export class MessageThread {
 		});
 		this.el.addEventListener('mouseover', (e) => {
 			if (!this.mouseDown) return;
-			const bubble = (e.target as HTMLElement).closest('.chatsave-msg');
+			const target = e.target as HTMLElement;
+			if (target.closest('.chatsave-msg-actions')) return;
+			const bubble = target.closest('.chatsave-msg');
 			if (!bubble) return;
 			const id = bubble.getAttribute('data-msg-id');
 			if (id) this.toggleSelect(id, true);
@@ -103,13 +110,14 @@ export class MessageThread {
 		this.el.querySelectorAll('.chatsave-msg.is-selected').forEach((n) => {
 			n.removeClass('is-selected');
 		});
+		this.removeSelectionBar();
 	}
 
 	private renderMessages(messages: ChatMessage[]): void {
 		if (!this.el) return;
 		this.el.empty();
 		this.lastAiBody = null;
-		this.selectionBar = null;
+		this.removeSelectionBar();
 
 		if (messages.length === 0) {
 			this.el.createDiv({
@@ -149,17 +157,21 @@ export class MessageThread {
 
 		const actions = bubble.createDiv({ cls: 'chatsave-msg-actions' });
 		const copyBtn = actions.createEl('button', {
-			cls: 'chatsave-msg-action',
-			text: 'Copy',
+			cls: 'chatsave-msg-action chatsave-msg-action-copy',
 		});
+		copyBtn.setAttribute('aria-label', 'Copy message');
+		copyBtn.setAttribute('title', 'Copy message');
+		setIcon(copyBtn, 'copy');
 		copyBtn.addEventListener('click', (e) => {
 			e.stopPropagation();
 			void this.copyMessage(msg);
 		});
 		const delBtn = actions.createEl('button', {
-			cls: 'chatsave-msg-action',
-			text: 'Delete',
+			cls: 'chatsave-msg-action chatsave-msg-action-delete',
 		});
+		delBtn.setAttribute('aria-label', 'Delete message');
+		delBtn.setAttribute('title', 'Delete message');
+		setIcon(delBtn, 'trash-2');
 		delBtn.addEventListener('click', (e) => {
 			e.stopPropagation();
 			void this.deleteMessage(msg.id);
@@ -203,11 +215,15 @@ export class MessageThread {
 
 	private selectionBar: HTMLElement | null = null;
 
+	private removeSelectionBar(): void {
+		this.selectionBar?.remove();
+		this.selectionBar = null;
+	}
+
 	private updateSelectionBar(): void {
 		const count = this.getSelected().length;
 		if (count === 0) {
-			this.selectionBar?.remove();
-			this.selectionBar = null;
+			this.removeSelectionBar();
 			return;
 		}
 		if (!this.selectionBar || !this.selectionBar.isConnected) {

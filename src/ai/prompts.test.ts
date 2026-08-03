@@ -77,6 +77,31 @@ describe('buildMessages', () => {
 		);
 		expect(messages).toEqual([{ role: 'assistant', content: 'ok' }]);
 	});
+
+	it('injects attached files as a leading user message', () => {
+		const messages = buildMessages(session([msg('user', 'hello')]), undefined, {
+			maxHistoryMessages: 10,
+			defaultSystemPrompt: '',
+			attachments: [
+				{ path: 'notes/todo.md', content: 'buy milk' },
+				{ path: 'ideas.md', content: 'an idea' },
+			],
+		});
+		expect(messages[0]?.role).toBe('user');
+		expect(messages[0]?.content).toContain('notes/todo.md');
+		expect(messages[0]?.content).toContain('buy milk');
+		expect(messages[0]?.content).toContain('ideas.md');
+		expect(messages[1]?.content).toBe('hello');
+	});
+
+	it('omits the attachment message when there are no attachments', () => {
+		const messages = buildMessages(session([msg('user', 'hello')]), undefined, {
+			maxHistoryMessages: 10,
+			defaultSystemPrompt: '',
+		});
+		expect(messages).toHaveLength(1);
+		expect(messages[0]?.content).toBe('hello');
+	});
 });
 
 describe('buildPatchPrompt', () => {

@@ -35,20 +35,29 @@ export async function summarizeToMarkdown(
 	preset: Preset,
 	signal?: AbortSignal,
 	language?: string,
+	onProgress?: (percent: number) => void,
 ): Promise<SummaryResult> {
 	const messages = buildSummaryPrompt(raw, language);
 	let completion;
+	let received = 0;
+	const estimatedTotal = Math.max(500, Math.min(8000, Math.round(raw.length * 0.4)));
 	try {
-		completion = await client.chat({
+		completion = await client.chatStream({
 			model: preset.model,
 			messages,
 			presetId: preset.id,
 			signal,
+			onDelta: (delta) => {
+				received += delta.length;
+				const percent = Math.min(95, Math.round((received / estimatedTotal) * 100));
+				onProgress?.(percent);
+			},
 		});
 	} catch (err) {
 		if (err instanceof AIRequestError) throw err;
 		throw new AIRequestError(`Summary request failed: ${String(err)}`, { cause: err });
 	}
+	onProgress?.(100);
 
 	const parsed = parseSummaryResponse(completion.content);
 	if (!parsed) {

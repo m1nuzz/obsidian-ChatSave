@@ -16,6 +16,8 @@ export function buildMessages(
 	opts: {
 		maxHistoryMessages: number;
 		defaultSystemPrompt: string;
+		/** Optional attached-note / @mention file contents the AI can edit. */
+		attachments?: { path: string; content: string }[];
 	},
 ): PromptMessage[] {
 	const messages: PromptMessage[] = [];
@@ -23,6 +25,19 @@ export function buildMessages(
 		preset?.systemPrompt?.trim() || opts.defaultSystemPrompt || undefined;
 	if (systemPrompt) {
 		messages.push({ role: 'system', content: systemPrompt });
+	}
+
+	if (opts.attachments && opts.attachments.length > 0) {
+		const context = opts.attachments
+			.map(
+				(att) =>
+					`--- ${att.path} ---\n${att.content.slice(0, 20000)}`,
+			)
+			.join('\n\n');
+		messages.push({
+			role: 'user',
+			content: `Attached files you may reference or edit:\n\n${context}`,
+		});
 	}
 
 	// Last N user/assistant messages (skip system/tool roles for context).

@@ -216,11 +216,14 @@
 	overflow-wrap: anywhere;
 	font-size: 0.9em;
 	line-height: 1.4;
+	user-select: text;
+	-webkit-user-select: text;
 }
 
 .chatsave-msg-actions {
 	display: flex;
-	gap: 6px;
+	align-items: center;
+	gap: 4px;
 	opacity: 0;
 	transition: opacity 0.15s;
 	margin-top: 2px;
@@ -233,15 +236,26 @@
 .chatsave-msg-action {
 	background: none;
 	border: none;
-	padding: 0;
+	padding: 2px;
 	font-size: 0.72em;
 	color: var(--text-muted);
 	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
+	border-radius: 4px;
+}
+
+.chatsave-msg-action svg {
+	width: 14px;
+	height: 14px;
+	display: block;
 }
 
 .chatsave-msg-action:hover {
 	color: var(--text-normal);
-	text-decoration: underline;
+	background: var(--background-modifier-hover);
 }
 
 .chatsave-msg-user .chatsave-msg-action {
@@ -252,6 +266,7 @@
 .chatsave-msg-user .chatsave-msg-action:hover {
 	color: var(--text-on-accent);
 	opacity: 1;
+	background: rgba(0, 0, 0, 0.15);
 }
 
 .chatsave-msg.is-selected {
@@ -311,6 +326,42 @@
 
 .chatsave-md-btn:hover {
 	background: var(--background-modifier-hover);
+}
+
+.chatsave-attach-btn,
+.chatsave-inline-ai-btn {
+	font-size: 0.95em;
+	padding: 2px 6px;
+}
+
+.chatsave-mention-popup {
+	position: absolute;
+	z-index: var(--layer-popover, 999);
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	box-shadow: var(--shadow-l);
+	max-height: 240px;
+	overflow-y: auto;
+	min-width: 200px;
+}
+
+.chatsave-mention-item {
+	padding: 6px 10px;
+	cursor: pointer;
+	font-size: 0.85em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.chatsave-mention-item:hover {
+	background: var(--background-modifier-hover);
+}
+
+.chatsave-mention-item.is-active {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
 }
 
 .chatsave-composer-input {
@@ -490,4 +541,41 @@
 	justify-content: flex-end;
 	gap: 6px;
 	margin-top: 12px;
+}
+
+/* --- Summary progress bar (fixed bottom) --- */
+.chatsave-progress {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: var(--layer-modal, 9999);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 4px 12px;
+	background: var(--background-primary);
+	border-top: 1px solid var(--background-modifier-border);
+	box-shadow: var(--shadow-s);
+	font-size: 0.8em;
+}
+
+.chatsave-progress-fill-wrap {
+	flex: 1;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--background-modifier-border);
+	overflow: hidden;
+}
+
+.chatsave-progress-fill {
+	height: 100%;
+	width: 0;
+	background: var(--interactive-accent);
+	transition: width 0.2s ease;
+}
+
+.chatsave-progress-label {
+	color: var(--text-muted);
+	white-space: nowrap;
 }

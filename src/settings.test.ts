@@ -36,6 +36,24 @@ describe('mergeSettings', () => {
 		const merged = mergeSettings({ presets: undefined });
 		expect(merged.presets).toEqual(DEFAULT_SETTINGS.presets);
 	});
+
+	it('defaults the composer buttons to visible', () => {
+		const merged = mergeSettings(undefined);
+		expect(merged.showAiModeButton).toBe(true);
+		expect(merged.showSummarizeButton).toBe(true);
+		expect(merged.showSummarizeClipboardButton).toBe(true);
+		expect(merged.showCopyAllButton).toBe(true);
+	});
+
+	it('preserves loaded composer-button toggles', () => {
+		const merged = mergeSettings({
+			showAiModeButton: false,
+			showSummarizeClipboardButton: false,
+		});
+		expect(merged.showAiModeButton).toBe(false);
+		expect(merged.showSummarizeClipboardButton).toBe(false);
+		expect(merged.showSummarizeButton).toBe(true);
+	});
 });
 
 describe('detectProvider', () => {
@@ -45,6 +63,11 @@ describe('detectProvider', () => {
 			detectProvider('https://generativelanguage.googleapis.com/v1beta/openai'),
 		).toBe('gemini');
 		expect(detectProvider('https://api.anthropic.com/v1')).toBe('claude');
+	});
+
+	it('detects Groq and Cerebras base URLs', () => {
+		expect(detectProvider('https://api.groq.com/openai/v1')).toBe('groq');
+		expect(detectProvider('https://api.cerebras.ai/v1')).toBe('cerebras');
 	});
 
 	it('falls back to custom for unknown URLs', () => {
