@@ -57,6 +57,7 @@ export class ChatSaveView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.messageThread?.destroy?.();
 		this.composer?.saveDraft?.();
 	}
 

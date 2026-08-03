@@ -27,8 +27,17 @@ export class MessageThread {
 	private lastAiBody: HTMLElement | null = null;
 	/** Message ids currently selected (drag-to-select). */
 	private selected = new Set<string>();
-	private dragStart: string | null = null;
+	/** Id of the bubble where the drag started. */
+	private dragStartId: string | null = null;
+	/** True while the left button is held down. */
 	private mouseDown = false;
+	/** True once the drag became a message-range selection. */
+	private dragActive = false;
+	private startX = 0;
+	private startY = 0;
+	private shiftHeld = false;
+	private onWindowMove: ((e: MouseEvent) => void) | null = null;
+	private onWindowUp: (() => void) | null = null;
 
 	constructor(view: ChatSaveView, container: HTMLElement) {
 		this.view = view;
@@ -45,29 +54,83 @@ export class MessageThread {
 			if (!bubble || !this.session) return;
 			const id = bubble.getAttribute('data-msg-id');
 			if (!id) return;
-			// Pressing on the message body keeps native text selection so users
-			// can select letters/words inside a bubble.
-			if (target.closest('.chatsave-msg-body')) return;
+
 			this.mouseDown = true;
-			this.dragStart = id;
-			if (!e.shiftKey) this.clearSelection();
+			this.dragStartId = id;
+			this.dragActive = false;
+			this.startX = e.clientX;
+			this.startY = e.clientY;
+			this.shiftHeld = e.shiftKey;
+
+			if (target.closest('.chatsave-msg-body')) {
+				// Pressing on the text keeps native selection: do NOT call
+				// preventDefault, so the browser can select letters/words.
+				// Message range selection only kicks in once the drag crosses
+				// into a different bubble (see onWindowMove).
+				return;
+			}
+
+			// Pressing on bubble chrome (header / padding / empty area):
+			// select the message right away like Telegram.
+			this.dragActive = true;
+			if (!this.shiftHeld) this.clearSelection();
 			this.toggleSelect(id, true);
+			this.el.addClass('is-drag-selecting');
 			e.preventDefault();
 		});
-		this.el.addEventListener('mouseover', (e) => {
-			if (!this.mouseDown) return;
+
+		this.onWindowMove = (e) => {
+			if (!this.mouseDown || !this.dragStartId) return;
 			const target = e.target as HTMLElement;
-			if (target.closest('.chatsave-msg-actions')) return;
-			const bubble = target.closest('.chatsave-msg');
-			if (!bubble) return;
-			const id = bubble.getAttribute('data-msg-id');
-			if (id) this.toggleSelect(id, true);
-		});
-		window.addEventListener('mouseup', () => {
+			const bubble = target.closest?.('.chatsave-msg') ?? null;
+			const currentId = bubble?.getAttribute('data-msg-id') ?? null;
+
+			if (!this.dragActive) {
+				// We're inside a bubble body doing native text selection.
+				// Only switch to message range selection when the pointer
+				// leaves the starting bubble (or strays far from it).
+				const dx = e.clientX - this.startX;
+				const dy = e.clientY - this.startY;
+				if (currentId === this.dragStartId && dx * dx + dy * dy < 25) {
+					return;
+				}
+				this.dragActive = true;
+				// Cancel the in-progress native text selection so it doesn't
+				// fight the message highlight.
+				window.getSelection()?.removeAllRanges();
+				if (!this.shiftHeld) this.clearSelection();
+				this.el.addClass('is-drag-selecting');
+			}
+
+			if (this.dragActive) {
+				e.preventDefault();
+				const from = this.dragStartId;
+				if (currentId) {
+					if (this.shiftHeld) {
+						this.toggleSelect(currentId, true);
+					} else {
+						this.selectRange(from, currentId);
+					}
+				}
+			}
+		};
+		this.onWindowUp = () => {
 			this.mouseDown = false;
-			this.dragStart = null;
+			this.dragActive = false;
+			this.dragStartId = null;
+			this.el.removeClass('is-drag-selecting');
 			this.updateSelectionBar();
-		});
+		};
+		window.addEventListener('mousemove', this.onWindowMove);
+		window.addEventListener('mouseup', this.onWindowUp);
+	}
+
+	/** Remove global listeners so the view can unload cleanly. */
+	destroy(): void {
+		if (this.onWindowMove) window.removeEventListener('mousemove', this.onWindowMove);
+		if (this.onWindowUp) window.removeEventListener('mouseup', this.onWindowUp);
+		this.onWindowMove = null;
+		this.onWindowUp = null;
 	}
 
 	setSession(session: ChatSession | null): void {
@@ -210,6 +273,31 @@ export class MessageThread {
 		}
 		const bubble = this.el.querySelector(`.chatsave-msg[data-msg-id="${id}"]`);
 		bubble?.toggleClass('is-selected', selected);
+		this.updateSelectionBar();
+	}
+
+	/** Select every non-system message whose index lies between `fromId` and `toId`. */
+	private selectRange(fromId: string, toId: string): void {
+		const msgs = this.session?.messages.filter((m) => m.role !== 'system') ?? [];
+		const indexOf = new Map(msgs.map((m, i) => [m.id, i]));
+		const a = indexOf.get(fromId);
+		const b = indexOf.get(toId);
+		if (a === undefined || b === undefined) return;
+		const lo = Math.min(a, b);
+		const hi = Math.max(a, b);
+		this.selected.clear();
+		this.el.querySelectorAll('.chatsave-msg.is-selected').forEach((n) => {
+			n.removeClass('is-selected');
+		});
+		for (let i = lo; i <= hi; i++) {
+			const m = msgs[i];
+			if (m) {
+				this.selected.add(m.id);
+				this.el.querySelector(`.chatsave-msg[data-msg-id="${m.id}"]`)?.addClass(
+					'is-selected',
+				);
+			}
+		}
 		this.updateSelectionBar();
 	}
 

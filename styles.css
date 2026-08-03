@@ -162,6 +162,14 @@
 	gap: 8px;
 	padding: 4px 2px;
 	margin-bottom: 4px;
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+.chatsave-thread.is-drag-selecting {
+	user-select: none;
+	-webkit-user-select: none;
+	cursor: default;
 }
 
 .chatsave-thread-empty {
