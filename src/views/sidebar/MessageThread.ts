@@ -15,10 +15,21 @@ export function formatMessageTime(iso: string): string {
 /**
  * Messenger-style thread. Each message renders as a bubble with an author
  * ("User" / "AI"), a date-time header and the message body, plus per-message
- * icon Copy / Delete actions. Supports Telegram-style drag-to-select for batch
- * copying; pressing on the message *body* keeps native text selection so you
- * can still select letters/words. Streaming updates the last AI bubble.
+ * icon Copy / Delete actions. Native text selection (letters/words) always
+ * works while dragging inside a single bubble. Whole-message drag selection
+ * only arms once the pointer crosses into a *different* bubble and is only
+ * kept for ranges of 2+ messages. Streaming updates the last AI bubble.
  */
+export function rangeBetween(ids: string[], fromId: string, toId: string): string[] {
+	const a = ids.indexOf(fromId);
+	const b = ids.indexOf(toId);
+	if (a === -1 || b === -1) return [];
+	// Whole-message selection is only meaningful for ranges of 2+ messages.
+	if (a === b) return [];
+	const lo = Math.min(a, b);
+	const hi = Math.max(a, b);
+	return ids.slice(lo, hi + 1);
+}
 export class MessageThread {
 	private view: ChatSaveView;
 	private container: HTMLElement;
@@ -33,8 +44,6 @@ export class MessageThread {
 	private mouseDown = false;
 	/** True once the drag became a message-range selection. */
 	private dragActive = false;
-	private startX = 0;
-	private startY = 0;
 	private shiftHeld = false;
 	private onWindowMove: ((e: MouseEvent) => void) | null = null;
 	private onWindowUp: (() => void) | null = null;
@@ -58,24 +67,21 @@ export class MessageThread {
 			this.mouseDown = true;
 			this.dragStartId = id;
 			this.dragActive = false;
-			this.startX = e.clientX;
-			this.startY = e.clientY;
 			this.shiftHeld = e.shiftKey;
 
 			if (target.closest('.chatsave-msg-body')) {
-				// Pressing on the text keeps native selection: do NOT call
-				// preventDefault, so the browser can select letters/words.
-				// Message range selection only kicks in once the drag crosses
-				// into a different bubble (see onWindowMove).
+				// Pressing on the message text must keep native selection so
+				// the user can highlight letters/words. Message range
+				// selection is only armed later, once the drag reaches a
+				// *different* message (see onWindowMove).
 				return;
 			}
 
 			// Pressing on bubble chrome (header / padding / empty area):
-			// select the message right away like Telegram.
-			this.dragActive = true;
+			// suppress native selection, but don't select anything yet —
+			// whole-message selection is only allowed for ranges of 2+
+			// messages. Still dismiss any active selection like a plain click.
 			if (!this.shiftHeld) this.clearSelection();
-			this.toggleSelect(id, true);
-			this.el.addClass('is-drag-selecting');
 			e.preventDefault();
 		});
 
@@ -86,31 +92,33 @@ export class MessageThread {
 			const currentId = bubble?.getAttribute('data-msg-id') ?? null;
 
 			if (!this.dragActive) {
-				// We're inside a bubble body doing native text selection.
-				// Only switch to message range selection when the pointer
-				// leaves the starting bubble (or strays far from it).
-				const dx = e.clientX - this.startX;
-				const dy = e.clientY - this.startY;
-				if (currentId === this.dragStartId && dx * dx + dy * dy < 25) {
-					return;
-				}
+				// Still inside the starting bubble → let the browser keep
+				// doing native text selection (letters/words, multiple lines).
+				if (currentId === this.dragStartId) return;
+				// Moving over empty space between bubbles keeps the native
+				// selection untouched; message selection arms only once the
+				// pointer reaches another message.
+				if (currentId === null) return;
 				this.dragActive = true;
 				// Cancel the in-progress native text selection so it doesn't
 				// fight the message highlight.
 				window.getSelection()?.removeAllRanges();
-				if (!this.shiftHeld) this.clearSelection();
+				if (this.shiftHeld) {
+					this.toggleSelect(this.dragStartId, true);
+				} else {
+					this.clearSelection();
+				}
 				this.el.addClass('is-drag-selecting');
 			}
 
 			if (this.dragActive) {
 				e.preventDefault();
 				const from = this.dragStartId;
-				if (currentId) {
-					if (this.shiftHeld) {
-						this.toggleSelect(currentId, true);
-					} else {
-						this.selectRange(from, currentId);
-					}
+				if (!currentId) return;
+				if (this.shiftHeld) {
+					this.toggleSelect(currentId, true);
+				} else {
+					this.selectRange(from, currentId);
 				}
 			}
 		};
@@ -119,7 +127,12 @@ export class MessageThread {
 			this.dragActive = false;
 			this.dragStartId = null;
 			this.el.removeClass('is-drag-selecting');
-			this.updateSelectionBar();
+			// Whole-message selection is only meaningful for 2+ messages.
+			if (this.getSelected().length < 2) {
+				this.clearSelection();
+			} else {
+				this.updateSelectionBar();
+			}
 		};
 		window.addEventListener('mousemove', this.onWindowMove);
 		window.addEventListener('mouseup', this.onWindowUp);
@@ -276,27 +289,20 @@ export class MessageThread {
 		this.updateSelectionBar();
 	}
 
-	/** Select every non-system message whose index lies between `fromId` and `toId`. */
+	/** Select every non-system message between `fromId` and `toId`. Ranges of
+	 * a single message (drag never leaving the starting bubble) select nothing. */
 	private selectRange(fromId: string, toId: string): void {
 		const msgs = this.session?.messages.filter((m) => m.role !== 'system') ?? [];
-		const indexOf = new Map(msgs.map((m, i) => [m.id, i]));
-		const a = indexOf.get(fromId);
-		const b = indexOf.get(toId);
-		if (a === undefined || b === undefined) return;
-		const lo = Math.min(a, b);
-		const hi = Math.max(a, b);
+		const range = rangeBetween(msgs.map((m) => m.id), fromId, toId);
 		this.selected.clear();
 		this.el.querySelectorAll('.chatsave-msg.is-selected').forEach((n) => {
 			n.removeClass('is-selected');
 		});
-		for (let i = lo; i <= hi; i++) {
-			const m = msgs[i];
-			if (m) {
-				this.selected.add(m.id);
-				this.el.querySelector(`.chatsave-msg[data-msg-id="${m.id}"]`)?.addClass(
-					'is-selected',
-				);
-			}
+		for (const id of range) {
+			this.selected.add(id);
+			this.el.querySelector(`.chatsave-msg[data-msg-id="${id}"]`)?.addClass(
+				'is-selected',
+			);
 		}
 		this.updateSelectionBar();
 	}
