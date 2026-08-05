@@ -306,6 +306,9 @@ export class ChatSaveSettingTab extends PluginSettingTab {
 							model: this.plugin.settings.defaultModel,
 						};
 						this.plugin.settings.presets.push(preset);
+						if (!this.plugin.getActivePreset()) {
+							this.plugin.settings.activePresetId = preset.id;
+						}
 						await this.plugin.saveSettings();
 						rerender();
 					}),

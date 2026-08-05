@@ -94,6 +94,16 @@ export default class ChatSavePlugin extends Plugin {
 
 	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
+		this.refreshOpenViews();
+	}
+
+	/** Notify every open ChatSave view that settings changed (e.g. presets). */
+	private refreshOpenViews(): void {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_CHATSAVE)) {
+			if (leaf.view instanceof ChatSaveView) {
+				leaf.view.refreshSettings();
+			}
+		}
 	}
 
 	/** Live fetch of `GET {baseUrl}/models` for a preset. */

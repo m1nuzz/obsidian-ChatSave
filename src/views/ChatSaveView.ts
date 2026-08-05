@@ -175,6 +175,11 @@ export class ChatSaveView extends ItemView {
 		await this.sessionList.render();
 	}
 
+	/** Re-render chrome that depends on settings (e.g. the preset dropdown). */
+	refreshSettings(): void {
+		this.header?.renderPresets();
+	}
+
 	async saveDraft(): Promise<void> {
 		this.composer?.saveDraft?.();
 	}
