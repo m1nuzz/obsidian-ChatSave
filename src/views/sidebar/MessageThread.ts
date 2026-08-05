@@ -85,9 +85,24 @@ export class MessageThread {
 			e.preventDefault();
 		});
 
+		// Once message-range selection is armed, reliably stop the browser
+		// from creating/extending a native text selection.
+		this.el.addEventListener('selectstart', (e) => {
+			if (this.dragActive) e.preventDefault();
+		});
+
 		this.onWindowMove = (e) => {
 			if (!this.mouseDown || !this.dragStartId) return;
-			const target = e.target as HTMLElement;
+			// Hit-test the element under the pointer instead of using e.target:
+			// while a native text selection is in progress the browser can keep
+			// retargeting mousemove to the element where the press started, so
+			// e.target would never leave the starting bubble and message
+			// selection would never arm (works only from the header, where
+			// preventDefault stops native selection).
+			const under = document.elementFromPoint(e.clientX, e.clientY) as
+				| HTMLElement
+				| null;
+			const target = under ?? (e.target as HTMLElement);
 			const bubble = target.closest?.('.chatsave-msg') ?? null;
 			const currentId = bubble?.getAttribute('data-msg-id') ?? null;
 
