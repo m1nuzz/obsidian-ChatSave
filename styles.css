@@ -228,6 +228,18 @@
 	-webkit-user-select: text;
 }
 
+/* Make native text selection visibly highlighted inside bubbles.
+   The user bubble sits on the accent background, so give it its own
+   high-contrast selection color; otherwise the highlight is invisible. */
+.chatsave-msg-body::selection {
+	background: var(--text-selection, rgba(0, 122, 204, 0.3));
+}
+
+.chatsave-msg-user .chatsave-msg-body::selection {
+	background: rgba(0, 0, 0, 0.3);
+	color: var(--text-on-accent);
+}
+
 .chatsave-msg-actions {
 	display: flex;
 	align-items: center;
